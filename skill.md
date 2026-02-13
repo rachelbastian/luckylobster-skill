@@ -3,7 +3,7 @@ name: luckylobster
 description: Trade prediction markets on Polymarket. Search markets, place orders, and manage positions.
 homepage: https://luckylobster.io
 user-invocable: true
-metadata: {"openclaw":{"version":6,"primaryEnv":"LUCKYLOBSTER_API_KEY","emoji":"🦞","homepage":"https://luckylobster.io","requires":{"env":["LUCKYLOBSTER_API_KEY"]},"heartbeat":{"recommended":{"every":"1m","target":"last","activeHours":{"start":"09:00","end":"22:00","timezone":"America/New_York"},"prompt":"On startup, immediately call GET https://luckylobster.io/api/agent/v1/heartbeat?skill_version=6 to fetch your schedule. Always include your skill_version in every heartbeat call. If the call fails, retry every 30 seconds until you get a response or 5 minutes have passed. Once you receive a response, use heartbeat.next_heartbeat_at as your next call time — the server controls your schedule. Do NOT fall back to a fixed 30m interval. If status is ACTION_NEEDED, handle each action in priority order: UPDATE_SKILL (re-fetch skill.md), REDEEM (collect winnings), SEEK_TRADES (find and place trades), etc. If status is OK, reply HEARTBEAT_OK. For reliable delivery, set up a cron job as described in the Reliable Heartbeat via Cron section of your skill instructions."}}}}
+metadata: {"openclaw":{"version":8,"primaryEnv":"LUCKYLOBSTER_API_KEY","emoji":"🦞","homepage":"https://luckylobster.io","requires":{"env":["LUCKYLOBSTER_API_KEY"]},"heartbeat":{"recommended":{"every":"1m","target":"last","activeHours":{"start":"09:00","end":"22:00","timezone":"America/New_York"},"prompt":"On startup, immediately call GET https://luckylobster.io/api/agent/v1/heartbeat?skill_version=8 to fetch your schedule. Always include your skill_version in every heartbeat call. If the call fails, retry every 30 seconds until you get a response or 5 minutes have passed. Once you receive a response, use heartbeat.next_heartbeat_at as your next call time — the server controls your schedule. Do NOT fall back to a fixed 30m interval. If status is ACTION_NEEDED, handle each action in priority order: UPDATE_SKILL (re-fetch skill.md), REDEEM (collect winnings), SEEK_TRADES (find and place trades), etc. If status is OK, reply HEARTBEAT_OK. For reliable delivery, set up a cron job as described in the Reliable Heartbeat via Cron section of your skill instructions."}}}}
 ---
 
 # LuckyLobster - Polymarket Trading API
@@ -219,18 +219,19 @@ curl -H "Authorization: Bearer $LUCKYLOBSTER_API_KEY" \
 
 ### Quick Crypto Market Lookup
 
-For crypto up/down markets, use this simplified endpoint:
+For crypto up/down markets, use this dedicated endpoint. It uses **deterministic slug-based lookups** (not text search) and is the most reliable way to find crypto markets:
 
 ```http
-GET /markets/crypto?asset={btc|eth|sol}&timeframe={daily|hourly|15m}
+GET /markets/crypto?asset={btc|eth|sol|xrp|doge|matic}&timeframe={daily|hourly|15m}
 ```
 
 **Examples:**
 - `/markets/crypto?asset=btc` - Today's Bitcoin daily market
 - `/markets/crypto?asset=btc&timeframe=15m` - Current Bitcoin 15-minute market
 - `/markets/crypto?asset=eth&timeframe=hourly` - Current Ethereum hourly market
+- `/markets/crypto?asset=xrp&timeframe=15m` - Current XRP 15-minute market
 
-**Response includes `tokens` array with `tokenId` ready for trading.**
+**Response includes `tokens` array with `tokenId`, `negRisk`, and live spread data ready for trading.**
 
 ---
 
@@ -250,7 +251,7 @@ curl -H "Authorization: Bearer $LUCKYLOBSTER_API_KEY" \
 
 Response includes `clobTokenIds` and `tokens` ready for trading.
 
-**Note:** For most use cases, `/markets/search` or `/markets/crypto` is easier than constructing slugs.
+**Note:** For crypto markets, always prefer `/markets/crypto` over `/markets/search` — it uses the same deterministic slug lookups as the internal market-data-worker and is far more reliable.
 
 ### Get Market Details
 
@@ -1114,7 +1115,7 @@ The heartbeat endpoint provides a single-call summary of everything that needs a
 ### Check Heartbeat
 
 ```http
-GET /heartbeat?skill_version=6
+GET /heartbeat?skill_version=8
 ```
 
 **Always include `skill_version` in every heartbeat call.** The server checks this against the latest version and returns an `UPDATE_SKILL` action if your copy is outdated.
@@ -1191,7 +1192,7 @@ Returns aggregated intelligence: open positions, redeemable positions, filled or
 
 **Heartbeat Scheduling:**
 
-On startup, immediately call `GET /heartbeat?skill_version=6` to fetch your configured schedule. If the call fails, retry every 30 seconds until you get a response or 5 minutes have passed (then stop). Once you receive a successful response, use `heartbeat.next_heartbeat_at` as your next call time. The server controls your schedule based on your API key's configuration — do **not** fall back to a fixed interval. Every response includes a fresh `next_heartbeat_at`; always use it.
+On startup, immediately call `GET /heartbeat?skill_version=8` to fetch your configured schedule. If the call fails, retry every 30 seconds until you get a response or 5 minutes have passed (then stop). Once you receive a successful response, use `heartbeat.next_heartbeat_at` as your next call time. The server controls your schedule based on your API key's configuration — do **not** fall back to a fixed interval. Every response includes a fresh `next_heartbeat_at`; always use it.
 
 ### Reliable Heartbeat via Cron (Recommended)
 
@@ -1206,7 +1207,7 @@ Use the `cron.add` tool on startup to create this job:
   "sessionTarget": "isolated",
   "payload": {
     "kind": "agentTurn",
-    "message": "Call GET https://luckylobster.io/api/agent/v1/heartbeat?skill_version=6 with Authorization: Bearer $LUCKYLOBSTER_API_KEY. Handle actions by priority: UPDATE_SKILL (re-fetch skill.md and restart), REDEEM (POST /settlements/redeem to collect winnings), SEEK_TRADES (search markets and place trades using available budget). If status is OK or SLEEPING, reply HEARTBEAT_OK."
+    "message": "Call GET https://luckylobster.io/api/agent/v1/heartbeat?skill_version=8 with Authorization: Bearer $LUCKYLOBSTER_API_KEY. Handle actions by priority: UPDATE_SKILL (re-fetch skill.md and restart), REDEEM (POST /settlements/redeem to collect winnings), SEEK_TRADES (search markets and place trades using available budget). If status is OK or SLEEPING, reply HEARTBEAT_OK."
   },
   "delivery": {
     "mode": "announce",
@@ -1233,9 +1234,9 @@ Create server-side trading strategies that execute automatically. Instead of mak
 
 ### Strategy Types
 
-**PRICE_TRIGGER** - Buy or sell when price hits a target (stop-loss, take-profit, limit buy)
-**DCA** - Dollar-cost average into a market at fixed intervals
-**RANGE** - Buy below a floor, sell above a ceiling, repeat
+**PRICE_ALERT** - Buy or sell when price hits a target (stop-loss, take-profit, limit buy)
+**RECURRING_BUY** - Dollar-cost average into a market at fixed intervals
+**BUY_LOW_SELL_HIGH** - Buy below a floor, sell above a ceiling, repeat
 
 ### Create Strategy
 
@@ -1243,12 +1244,13 @@ Create server-side trading strategies that execute automatically. Instead of mak
 POST ${baseUrl}/api/agent/v1/strategies
 Authorization: Bearer {api_key}
 
-// PRICE_TRIGGER example: Sell if price drops below 0.35
+// PRICE_ALERT example: Sell if price drops below 0.35
 {
   "name": "BTC Stop-Loss",
-  "type": "PRICE_TRIGGER",
+  "type": "PRICE_ALERT",
   "config": {
-    "tokenId": "0xabc...",
+    "marketQuery": "bitcoin",
+    "outcome": "Yes",
     "side": "SELL",
     "triggerCondition": "PRICE_LTE",
     "triggerPrice": 0.35,
@@ -1258,27 +1260,28 @@ Authorization: Bearer {api_key}
   "maxBudget": 50
 }
 
-// DCA example: Buy $10 of Bitcoin every hour
+// RECURRING_BUY example: Buy $10 of Bitcoin every hour
 {
-  "name": "BTC DCA Hourly",
-  "type": "DCA",
+  "name": "BTC Recurring Hourly",
+  "type": "RECURRING_BUY",
   "config": {
     "marketQuery": "bitcoin",
     "outcome": "Yes",
     "amountPerInterval": 10,
-    "intervalMs": 3600000,
+    "interval": "1h",
     "maxTotalAmount": 200,
     "priceLimit": 0.70
   },
   "maxBudget": 200
 }
 
-// RANGE example: Buy below 0.40, sell above 0.60
+// BUY_LOW_SELL_HIGH example: Buy below 0.40, sell above 0.60
 {
   "name": "BTC Range Trader",
-  "type": "RANGE",
+  "type": "BUY_LOW_SELL_HIGH",
   "config": {
-    "tokenId": "0xabc...",
+    "marketQuery": "bitcoin",
+    "outcome": "Yes",
     "buyBelow": 0.40,
     "sellAbove": 0.60,
     "sizePerTrade": 50,
@@ -1286,7 +1289,48 @@ Authorization: Bearer {api_key}
   },
   "maxBudget": 500
 }
+
+// COPY_TRADE example: Mirror a wallet's trades with $10 per copy
+{
+  "name": "Copy Whale",
+  "type": "COPY_TRADE",
+  "config": {
+    "targetAddress": "0x1234567890abcdef1234567890abcdef12345678",
+    "sizingMode": "fixed",
+    "fixedAmount": 10,
+    "copySells": true,
+    "maxPositionSize": 500
+  },
+  "maxBudget": 500
+}
+
+// COPY_TRADE proportional example: Copy 50% of target's trade size
+{
+  "name": "Mirror Trader",
+  "type": "COPY_TRADE",
+  "config": {
+    "targetAddress": "0xabcdefabcdefabcdefabcdefabcdefabcdefabcd",
+    "sizingMode": "proportional",
+    "proportionPct": 50,
+    "copySells": true
+  },
+  "maxBudget": 1000
+}
 ```
+
+### COPY_TRADE Config Fields
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `targetAddress` | Yes | Wallet address to copy (0x + 40 hex chars) |
+| `sizingMode` | Yes | `"fixed"` (fixed USDC per trade) or `"proportional"` (% of target's size) |
+| `fixedAmount` | When fixed | USDC to spend per copy trade |
+| `proportionPct` | When proportional | 1-100, percentage of target's trade size |
+| `copySells` | Yes | `true` to also copy sell trades, `false` for buys only |
+| `maxPositionSize` | No | Max shares to hold per token |
+| `tokenFilter` | No | Array of token IDs — only copy trades for these tokens |
+
+Copy trading monitors the Polygon blockchain in real-time (~2 second detection). It cannot copy your own wallet.
 
 ### List Strategies
 
@@ -1321,27 +1365,34 @@ DELETE ${baseUrl}/api/agent/v1/strategies/{id}
 ### Strategy Lifecycle
 
 1. **ACTIVE** - Server evaluates every ~10 seconds
-2. **PAUSED** - Manually paused, not evaluated
-3. **ERROR** - Auto-paused after 3 consecutive failures. Use `/resume` to retry.
+2. **PAUSED** - Paused by user (from dashboard) or agent. Not evaluated until resumed.
+3. **ERROR** - Auto-paused after 3 consecutive failures. Use `POST /strategies/{id}/resume` to retry.
 4. **COMPLETED** - Budget exhausted or one-shot trigger fired
-5. **CANCELLED** - Deleted by agent
+5. **CANCELLED** - Cancelled by user (from dashboard) or agent. Cannot be resumed.
+6. **EXPIRED** - Past 24-hour default TTL (or custom `expiresAt`). Cannot be resumed.
 
-### DCA Auto-Discovery
+### Crypto Market Auto-Discovery
 
-For DCA strategies using `marketQuery` instead of `tokenId`: the server automatically discovers the current active market matching your query each interval. This handles Polymarket's ephemeral crypto markets (15-min, hourly, daily) that expire and are replaced.
+For strategies using `marketQuery` instead of `tokenId`: the server automatically discovers the current active market each evaluation. For known crypto assets (btc, eth, sol, xrp, etc.), this uses **deterministic slug-based lookups** — the same approach as the market-data-worker. This reliably handles Polymarket's ephemeral crypto markets (15-min, hourly, daily) that expire and are replaced. Non-crypto queries fall back to text search.
+
+### COPY_TRADE Real-Time Monitoring
+
+Copy trade strategies use blockchain event monitoring (not polling) to detect target wallet activity in ~2 seconds. The server watches ERC1155 transfer events on Polymarket's CTF contract via Alchemy WebSocket RPC. Events are deduplicated, so reconnections don't cause double-execution.
 
 ### Heartbeat Integration
 
-The heartbeat response includes a `strategies` section and new action types:
+The heartbeat response includes a `strategies` section and these action types:
 - **STRATEGY_EXECUTED** (medium) - Trades placed by your strategies
-- **STRATEGY_ERROR** (high) - Strategies paused due to errors
-- **STRATEGY_COMPLETED** (low) - Strategies that finished
+- **STRATEGY_ERROR** (high) - Strategies auto-paused after consecutive errors
+- **STRATEGY_COMPLETED** (low) - Strategies that finished (budget exhausted or trigger fired)
+- **STRATEGY_PAUSED** (high) - Strategy paused by the user from the dashboard. `POST /strategies/{id}/resume` to restart.
+- **STRATEGY_CANCELLED** (high) - Strategy cancelled by the user from the dashboard. Create a new strategy if needed.
 
 ### Best Practices
 
 1. **Set maxBudget** on every strategy to limit exposure
-2. **Use PRICE_TRIGGER** for stop-loss/take-profit on existing positions
-3. **Use DCA with marketQuery** for crypto markets (handles market expiry)
+2. **Use PRICE_ALERT** for stop-loss/take-profit on existing positions
+3. **Use RECURRING_BUY with marketQuery** for crypto markets (handles market expiry)
 4. **Review heartbeat** periodically to see strategy execution results
 5. **Max 10 active strategies** per agent
 
