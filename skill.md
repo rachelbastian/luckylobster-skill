@@ -66,7 +66,7 @@ Parse the JSON response and extract the `verification_uri_complete` field. Displ
 🦞 To connect LuckyLobster, click: {verification_uri_complete}
 ```
 
-**Important:** Use the `verification_uri_complete` value exactly as returned — do NOT concatenate fields or build the URL yourself. The value is a complete, ready-to-use URL.
+**Important:** Use the `verification_uri_complete` value exactly as returned - do NOT concatenate fields or build the URL yourself. The value is a complete, ready-to-use URL.
 
 **Step 3: Poll for Authorization**
 
@@ -251,7 +251,7 @@ curl -H "Authorization: Bearer $LUCKYLOBSTER_API_KEY" \
 
 Response includes `clobTokenIds` and `tokens` ready for trading.
 
-**Note:** For crypto markets, always prefer `/markets/crypto` over `/markets/search` — it uses the same deterministic slug lookups as the internal market-data-worker and is far more reliable.
+**Note:** For crypto markets, always prefer `/markets/crypto` over `/markets/search` - it uses the same deterministic slug lookups as the internal market-data-worker and is far more reliable.
 
 ### Get Market Details
 
@@ -514,8 +514,8 @@ Content-Type: application/json
 **Order Type Behavior:**
 - `MARKET`: Fills as much as available at your price or better, kills the rest (recommended for most trades)
 - `LIMIT`: Rests on the order book until filled or cancelled
-- `FOK`: Fill-or-Kill — must fill 100% or the entire order is rejected. Use only when you need guaranteed full fills. High failure rate on thin markets.
-- `FAK`: Fill-and-Kill — same as MARKET
+- `FOK`: Fill-or-Kill - must fill 100% or the entire order is rejected. Use only when you need guaranteed full fills. High failure rate on thin markets.
+- `FAK`: Fill-and-Kill - same as MARKET
 
 **Tip:** For short-timeframe markets (5m, 15m) where order books can be thin, prefer `MARKET` or `LIMIT` over `FOK`. MARKET orders will fill whatever is available. LIMIT orders rest on the book and can fill as liquidity arrives.
 
@@ -1200,7 +1200,7 @@ Returns aggregated data: open positions, redeemable positions, filled orders sin
 - `ORDER_FILLED` (medium): Orders filled since last heartbeat. Includes P&L details.
 - `BUDGET_LOW` (medium): Budget running low.
 - `POSITION_EXPIRING` (low): Open positions in markets closing within 30 minutes.
-- `SEEK_TRADES` (low): Budget is available. Trading opportunities may exist — use `GET /markets/search` or `GET /markets/crypto` to browse.
+- `SEEK_TRADES` (low): Budget is available. Trading opportunities may exist - use `GET /markets/search` or `GET /markets/crypto` to browse.
 
 **Heartbeat Scheduling:**
 
@@ -1308,7 +1308,7 @@ Authorization: Bearer {api_key}
 | `proportionPct` | When proportional | 1-100, percentage of target's trade size |
 | `copySells` | Yes | `true` to also copy sell trades, `false` for buys only |
 | `maxPositionSize` | No | Max shares to hold per token |
-| `tokenFilter` | No | Array of token IDs — only copy trades for these tokens |
+| `tokenFilter` | No | Array of token IDs - only copy trades for these tokens |
 
 Copy trading monitors the Polygon blockchain in real-time (~2 second detection). It cannot copy your own wallet.
 
@@ -1353,7 +1353,7 @@ DELETE ${baseUrl}/api/agent/v1/strategies/{id}
 
 ### Crypto Market Auto-Discovery
 
-For strategies using `marketQuery` instead of `tokenId`: the server automatically discovers the current active market each evaluation. For known crypto assets (btc, eth, sol, xrp, etc.), this uses **deterministic slug-based lookups** — the same approach as the market-data-worker. This reliably handles Polymarket's ephemeral crypto markets (15-min, hourly, daily) that expire and are replaced. Non-crypto queries fall back to text search.
+For strategies using `marketQuery` instead of `tokenId`: the server automatically discovers the current active market each evaluation. For known crypto assets (btc, eth, sol, xrp, etc.), this uses **deterministic slug-based lookups** - the same approach as the market-data-worker. This reliably handles Polymarket's ephemeral crypto markets (15-min, hourly, daily) that expire and are replaced. Non-crypto queries fall back to text search.
 
 ### COPY_TRADE Real-Time Monitoring
 
@@ -1362,11 +1362,11 @@ Copy trade strategies use blockchain event monitoring (not polling) to detect ta
 ### Heartbeat Integration
 
 The heartbeat response includes a `strategies` section and these action types:
-- **STRATEGY_EXECUTED** (medium) — Trades placed by your strategies
-- **STRATEGY_ERROR** (high) — Strategies auto-paused after consecutive errors
-- **STRATEGY_COMPLETED** (low) — Strategies that finished (budget exhausted or trigger fired)
-- **STRATEGY_PAUSED** (high) — Strategy paused by the user from the dashboard. `POST /strategies/{id}/resume` to restart.
-- **STRATEGY_CANCELLED** (high) — Strategy cancelled by the user from the dashboard. Create a new strategy if needed.
+- **STRATEGY_EXECUTED** (medium) - Trades placed by your strategies
+- **STRATEGY_ERROR** (high) - Strategies auto-paused after consecutive errors
+- **STRATEGY_COMPLETED** (low) - Strategies that finished (budget exhausted or trigger fired)
+- **STRATEGY_PAUSED** (high) - Strategy paused by the user from the dashboard. `POST /strategies/{id}/resume` to restart.
+- **STRATEGY_CANCELLED** (high) - Strategy cancelled by the user from the dashboard. Create a new strategy if needed.
 
 ### Best Practices
 
