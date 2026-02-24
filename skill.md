@@ -235,6 +235,75 @@ GET /markets/crypto?asset={btc|eth|sol|xrp|doge|matic}&timeframe={daily|hourly|1
 
 ---
 
+### All Crypto Markets Snapshot (Recommended for Trading)
+
+Get a **single snapshot** of ALL active crypto up/down markets with live prices, oracle data, and spread information. This is the fastest and most efficient way to find trading opportunities - one call instead of many.
+
+```http
+GET /markets/crypto/all
+```
+
+**Optional filters:**
+- `?asset=btc` - Filter to one asset (BTC, ETH, SOL, XRP)
+- `?timeframe=15m` - Filter to one timeframe (5m, 15m, 1h, 1d)
+
+**Example:**
+```bash
+curl -H "Authorization: Bearer $LUCKYLOBSTER_API_KEY" \
+  "${baseUrl}/api/agent/v1/markets/crypto/all"
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "markets": [
+    {
+      "marketId": "BTC-15M",
+      "slug": "btc-updown-15m-1740412800",
+      "conditionId": "0xabc...",
+      "asset": "BTC",
+      "timeframe": "15m",
+      "endsAt": "2026-02-24T19:15:00.000Z",
+      "negRisk": false,
+      "oracleSource": "chainlink",
+      "priceToBeat": "96432.50",
+      "oraclePrice": "96510.23",
+      "up": {
+        "tokenId": "123...",
+        "bid": "0.55",
+        "ask": "0.58",
+        "mid": "0.565",
+        "last": "0.56"
+      },
+      "down": {
+        "tokenId": "456...",
+        "bid": "0.40",
+        "ask": "0.43",
+        "mid": "0.415",
+        "last": "0.42"
+      },
+      "combinedAsk": 1.01,
+      "spread": -1.0,
+      "midpoint": 0.98
+    }
+  ],
+  "meta": { "count": 20, "workerAlive": true, "ts": 1740422100000 }
+}
+```
+
+**Key fields:**
+- `priceToBeat` - Oracle price at market open (resolution reference)
+- `oraclePrice` - Current oracle spot price (Chainlink for 5m/15m, Binance for 1h/1d)
+- `up`/`down` - Contract bid/ask/mid/last for each side. Use `tokenId` for trading.
+- `combinedAsk` - `up.ask + down.ask` (cost to buy both sides)
+- `spread` - `(1 - combinedAsk) * 100` (negative = overpriced vs $1 payout)
+- `midpoint` - `up.mid + down.mid` (combined midpoint)
+
+**Why use this:** In one API call you get everything needed to evaluate and trade any crypto market. No need to call `/markets/crypto` then `/spread` then `/prices` separately.
+
+---
+
 ### Find Market by Slug
 
 If you know the exact market slug (from a Polymarket URL), use this for direct lookup:
